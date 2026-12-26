@@ -424,6 +424,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     <div class="card lobby">
       <span class="label">Game code</span>
       <div class="gcode"><b id="lobbyCode">-----</b><button class="tbtn" id="copyGame">Copy</button></div>
+      <button class="tbtn" id="copyLink">Copy invite link</button>
       <p class="dailyNote" id="lobbyMeta"></p>
       <ul class="slots" id="lobbySlots"></ul>
       <p id="lobbyStatus"></p>
@@ -1418,6 +1419,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
         $('#myCode').textContent = m.code; $('#myName').value = net.name;
         setNet('online');
         watchFriends();
+        if (net.autoJoin) { toast(`Joining game ${net.autoJoin}…`); netSend({ type: 'join', room: net.autoJoin }); net.autoJoin = null; }
         break;
       case 'presence': {
         net.online[m.code] = m.online;
@@ -1587,8 +1589,9 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   }
 
   function copyText(text, btn) {
-    const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1400); };
-    const fail = () => toast(`Copy this code: ${text}`);
+    const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+    const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = label; }, 1400); };
+    const fail = () => toast(`Copy this: ${text}`);
     try { navigator.clipboard.writeText(text).then(done, fail); } catch (e) { fail(); }
   }
   function normFriend(v) { const x = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return x.length === 8 ? `${x.slice(0, 4)}-${x.slice(4)}` : x; }
@@ -1617,6 +1620,14 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   });
   $('#copyCode').addEventListener('click', e => copyText(myCode() || '', e.currentTarget));
   $('#copyGame').addEventListener('click', e => copyText(net.room ? net.room.code : '', e.currentTarget));
+  // An invite link opens Gridwise and drops the friend straight into this room
+  const inviteLink = code => `${location.origin}${location.pathname}?join=${code}`;
+  $('#copyLink').addEventListener('click', e => copyText(net.room ? inviteLink(net.room.code) : '', e.currentTarget));
+  {
+    const q = new URLSearchParams(location.search), code = (q.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length === 5) net.autoJoin = code;
+    if (q.has('join')) history.replaceState(null, '', location.pathname); // so a reload doesn't rejoin
+  }
   $('#lobbyLeave').addEventListener('click', leaveOnline);
   $('#lobbyStart').addEventListener('click', () => netSend({ type: 'start' }));
 
