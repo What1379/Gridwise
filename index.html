@@ -221,6 +221,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .slot { position: relative; width: calc(var(--mini) * 4 + 14px); height: calc(var(--mini) * 4 + 14px); border-radius: 14px; background: color-mix(in oklab, var(--surface) 80%, transparent); border: 1.5px dashed var(--line); }
 .slot .piece { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .slot.empty { border-style: dotted; opacity: .55; }
+.slot .size {
+  position: absolute; top: 5px; left: 5px; z-index: 1; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none;
+  color: var(--ink); background: color-mix(in oklab, var(--c) 30%, var(--surface)); border: 1px solid color-mix(in oklab, var(--c) 60%, transparent);
+}
 
 .count { position: absolute; inset: 0; display: grid; place-items: center; z-index: 40; pointer-events: none; font-family: var(--display); font-size: clamp(90px, 18vw, 180px); color: var(--accent); text-shadow: 0 0 40px var(--accent); }
 .count.tick { animation: tick .7s ease-out; }
@@ -776,7 +781,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     for (const id of ORDER) {
       const pc = p.pieces[id];
       const slot = h('div', 'slot', p.el.tray);
-      slot.title = PIECES[id].name;
+      const size = PIECES[id].cells.length;
+      slot.title = `${PIECES[id].name} · ${size} square${size === 1 ? '' : 's'}`;
+      const badge = h('span', 'size', slot, size);
+      badge.style.setProperty('--c', `var(--p${id.toLowerCase()})`);
+      badge.setAttribute('aria-label', `${size} square${size === 1 ? '' : 's'}`);
       if (pc.lifted) { slot.classList.add('empty'); continue; }
       const el = pieceEl(id, cellsOf(p, id), pc.at ? '--cell' : '--mini');
       if (id === p.selected) el.classList.add('sel');
