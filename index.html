@@ -225,6 +225,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .slot { position: relative; width: calc(var(--mini) * 4 + 14px); height: calc(var(--mini) * 4 + 14px); border-radius: 14px; background: color-mix(in oklab, var(--surface) 80%, transparent); border: 1.5px dashed var(--line); }
 .slot .piece { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .slot.empty { border-style: dotted; opacity: .55; }
+.slot.has { touch-action: none; cursor: grab; }
 .slot .size {
   position: absolute; top: 5px; left: 5px; z-index: 1; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px;
   display: grid; place-items: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none;
@@ -845,8 +846,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       if (pc.lifted) { slot.classList.add('empty'); continue; }
       const el = pieceEl(id, cellsOf(p, id), pc.at ? '--cell' : '--mini');
       if (id === p.selected) el.classList.add('sel');
-      el.addEventListener('pointerdown', e => pointerDown(e, p, id));
-      el.addEventListener('contextmenu', e => { e.preventDefault(); if (p.active) { p.selected = id; focusPlayer = p; rotatePiece(p, id, 'rot'); } });
+      // In the tray the whole slot grabs the piece, so a touch that misses its squares still picks it up
+      const grab = pc.at ? el : slot;
+      if (!pc.at) slot.classList.add('has');
+      grab.addEventListener('pointerdown', e => pointerDown(e, p, id, el));
+      grab.addEventListener('contextmenu', e => { e.preventDefault(); if (p.active) { p.selected = id; focusPlayer = p; rotatePiece(p, id, 'rot'); } });
       if (pc.at) {
         slot.classList.add('empty');
         el.style.left = `calc(var(--cell) * ${pc.at[1]})`; el.style.top = `calc(var(--cell) * ${pc.at[0]})`;
@@ -892,11 +896,15 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 
   // ---------- drag, tap, rotate ----------
   const drags = new Map();
-  function pointerDown(e, p, id) {
+  function pointerDown(e, p, id, el) {
     if (!p.active || e.button === 2) return;
     e.preventDefault();
     focusPlayer = p;
-    const pc = p.pieces[id], rect = e.currentTarget.getBoundingClientRect();
+    // A drag whose release never arrived (let go outside the window, etc.) must not leave a stuck ghost behind
+    for (const pid of [...drags.keys()]) if (pid === e.pointerId || drags.get(pid).id === id) endDrag(pid, true);
+    // Capture on the panel, which survives re-renders, so the release always reaches us
+    try { p.el.panel.setPointerCapture(e.pointerId); } catch (err) {}
+    const pc = p.pieces[id], rect = el.getBoundingClientRect();
     const scale = pc.at ? 1 : p.cell / p.mini;
     drags.set(e.pointerId, { p, id, sx: e.clientX, sy: e.clientY, started: false, offX: (e.clientX - rect.left) * scale, offY: (e.clientY - rect.top) * scale, orig: { rot: pc.rot, flip: pc.flip, at: pc.at } });
     if (p.selected !== id) { p.selected = id; render(p); }
@@ -938,24 +946,26 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     }
     moveDrag(d, e.clientX, e.clientY);
   });
-  function endDrag(e, cancelled) {
-    const d = drags.get(e.pointerId); if (!d) return;
-    drags.delete(e.pointerId);
+  function endDrag(pointerId, cancelled) {
+    const d = drags.get(pointerId); if (!d) return;
+    drags.delete(pointerId);
     const p = d.p, pc = p.pieces[d.id];
     if (!d.started) { if (!cancelled && p.active) rotatePiece(p, d.id, 'rot'); return; }
     d.ghost.remove();
     p.el.cells.forEach(el => el.classList.remove('ok', 'bad'));
     pc.lifted = false;
     if (!p.active) { Object.assign(pc, d.orig); render(p); return; }
-    if (!cancelled && d.target && d.target.ok) { pc.at = d.target.at; p.lastPlaced = d.id; sfx.place(); }
+    if (cancelled) pc.at = d.orig.at;
+    else if (d.target && d.target.ok) { pc.at = d.target.at; p.lastPlaced = d.id; sfx.place(); }
     else if (d.target && !d.target.ok) { sfx.bad(); if (d.orig.at) Object.assign(pc, d.orig); else pc.at = null; }
-    else if (d.orig.at && cancelled) Object.assign(pc, d.orig);
     else pc.at = null;
     render(p);
     checkWin(p);
   }
-  addEventListener('pointerup', e => endDrag(e, false));
-  addEventListener('pointercancel', e => endDrag(e, true));
+  addEventListener('pointerup', e => endDrag(e.pointerId, false));
+  addEventListener('pointercancel', e => endDrag(e.pointerId, true));
+  const cancelDrags = () => { for (const pid of [...drags.keys()]) endDrag(pid, true); };
+  addEventListener('blur', cancelDrags);
 
   function rotatePiece(p, id, kind) {
     const pc = p.pieces[id];
@@ -1089,6 +1099,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     renderAll(); updateTop();
   }
   function leaveGame() {
+    cancelDrags();
     if (!G) return;
     if (G.kind === 'single' && G.phase === 'playing' && !G.replay) { stats.streak = 0; saveStats(); }
     G.cancelled = true; G.phase = 'over'; clearTimeout(G.botTimer);
