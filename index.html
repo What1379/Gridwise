@@ -280,6 +280,18 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .invite { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 280; width: min(calc(100% - 32px), 460px); background: var(--surface); border: 1px solid var(--accent); border-radius: 16px; padding: 14px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; box-shadow: 0 0 40px -8px var(--accent); }
 .invite p { margin: 0; flex: 1 1 200px; }
 .invite .go { justify-self: auto; padding: 8px 18px; font-size: 15px; }
+.bots { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.botcard { text-align: left; display: grid; gap: 8px; align-content: start; transition: transform .15s, box-shadow .15s; }
+.botcard:hover { transform: translateY(-2px); }
+.botcard[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c), 0 14px 34px -14px var(--c); }
+.botcard .bhead { display: flex; align-items: center; gap: 10px; }
+.botcard .av { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-family: var(--display); font-size: 20px; color: #fff; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2), var(--glow) color-mix(in oklab, var(--c) 40%, transparent); flex: none; }
+.botcard h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--c); }
+.botcard .lvl { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.botcard p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.botcard .meta { font-size: 13px; font-variant-numeric: tabular-nums; }
+.oppbar { width: min(220px, 100%); height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.oppbar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); transition: width .35s ease-out; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 260; }
 @media (max-width: 560px) { .menuBtns { grid-template-columns: minmax(0, 1fr); } .topbar .clock { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
@@ -298,6 +310,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     <div class="menuBtns">
       <button class="mbtn big" id="btn-play" style="--c:var(--accent)">Play</button>
       <button class="mbtn" data-go="scr-mp" style="--c:var(--accent-2)"><span class="ic">⚔</span><span>Multiplayer<small>Online with friends, or on one device</small></span></button>
+      <button class="mbtn" data-go="scr-bot" style="--c:var(--pb)"><span class="ic">✦</span><span>Race a Bot<small>Four bots, from beginner to expert</small></span></button>
       <button class="mbtn" id="btn-daily" style="--c:var(--pc)"><span class="ic">★</span><span>Daily Challenge<small id="dailySmall">Same puzzle for everyone today</small></span></button>
       <button class="mbtn" data-go="scr-how" style="--c:var(--pe)"><span class="ic">?</span><span>How to Play<small>Rules and controls</small></span></button>
       <button class="mbtn" data-go="scr-stats" style="--c:var(--pf)"><span class="ic">▦</span><span>Statistics<small>Best times and streaks</small></span></button>
@@ -362,6 +375,29 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
         <label class="field"><span>Player 2</span><input type="text" id="name2" value="Player 2" maxlength="16"></label>
       </div>
       <button class="go" id="mpStart">Start match</button>
+    </div>
+  </section>
+
+  <!-- BOTS -->
+  <section class="screen page" id="scr-bot" hidden>
+    <div class="pagehead"><button class="back" data-go="scr-menu">← Menu</button><h2>Race a bot</h2></div>
+    <div class="bots" id="botList"></div>
+    <div class="card" style="display:grid;gap:18px">
+      <div class="field"><span>Difficulty</span>
+        <div class="seg" id="botDiff">
+          <button id="bd-easy" data-v="easy" aria-pressed="false">Easy</button>
+          <button id="bd-medium" data-v="medium" aria-pressed="true">Medium</button>
+          <button id="bd-hard" data-v="hard" aria-pressed="false">Hard</button>
+        </div>
+      </div>
+      <div class="field"><span>Match length</span>
+        <div class="seg" id="botTarget">
+          <button id="bt-1" data-v="1" aria-pressed="false">Single round</button>
+          <button id="bt-3" data-v="3" aria-pressed="true">First to 3</button>
+          <button id="bt-5" data-v="5" aria-pressed="false">First to 5</button>
+        </div>
+      </div>
+      <button class="go" id="botStart">Start race</button>
     </div>
   </section>
 
@@ -434,7 +470,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   <section class="screen" id="scr-game" hidden>
     <div class="topbar">
       <button class="tbtn" id="gBack">← Menu</button>
-      <div class="label"><span id="gKind">Medium</span><b id="gInfo">Puzzle</b></div>
+      <div class="label"><span id="gKind">Medium</span><b id="gInfo">Puzzle</b><div class="oppbar" id="oppBar" hidden><i></i></div></div>
       <div class="scorebar" id="gScore" hidden></div>
       <button class="tbtn" id="gHint">Hint</button>
       <button class="tbtn" id="gGive">Give up</button>
@@ -611,6 +647,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     if (id === 'scr-menu') refreshMenu();
     if (id === 'scr-play') renderDiffs();
     if (id === 'scr-stats') renderStats();
+    if (id === 'scr-bot') renderBots();
     scrollTo(0, 0);
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { sfx.pick(); show(b.dataset.go); } });
@@ -1014,16 +1051,20 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   function updateTop() {
     const d = DIFFS[G.diff], online = G.kind === 'online', r = net.room;
     $('#gKind').textContent = G.daily ? `Daily challenge · ${today()}` : G.kind === 'single' ? `${d.name}`
+      : G.kind === 'bot' ? `${d.name} · vs ${G.names[1]}${G.target > 1 ? ` · first to ${G.target}` : ''}`
       : online ? `${d.name} · Online · game ${r ? r.code : ''}${r && r.target > 1 ? ` · first to ${r.target}` : ''}`
       : `${d.name} · ${G.kind === 'race' ? 'Race' : 'Pass and play'}${G.target > 1 ? ` · first to ${G.target}` : ''}`;
     $('#gKind').className = 'label';
-    $('#gInfo').textContent = online ? `${net.opp ? net.opp.name : 'Opponent'}: ${net.oppPlaced} of 9 pieces placed`
+    $('#gInfo').textContent = G.kind === 'bot' ? `${G.names[1]}: ${G.botPlaced || 0} of 9 pieces placed` : online ? `${net.opp ? net.opp.name : 'Opponent'}: ${net.oppPlaced} of 9 pieces placed`
       : G.kind === 'turns' && G.phase !== 'over' ? `${G.names[G.turn]}’s turn` : `Blockers on ${G.blockers.map(cellName).join(' ')}`;
     const sc = $('#gScore'); sc.innerHTML = '';
     const entries = online ? onlineScores() : G.kind !== 'single' ? G.names.map((n, i) => [n, G.scores[i]]) : [];
     entries.forEach(([n, v], i) => { const d = h('div', '', sc); h('b', '', d, v).style.color = i ? 'var(--accent-2)' : 'var(--accent)'; h('span', '', d, n); });
     $('#gGive').disabled = G.phase !== 'playing';
     $('#gHint').disabled = G.phase !== 'playing';
+    const bar = $('#oppBar'), placed = G.kind === 'bot' ? G.botPlaced || 0 : online ? net.oppPlaced : null;
+    bar.hidden = placed == null;
+    if (placed != null) bar.firstChild.style.width = `${placed / 9 * 100}%`;
   }
   function activate() {
     G.phase = 'playing';
@@ -1034,7 +1075,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   function leaveGame() {
     if (!G) return;
     if (G.kind === 'single' && G.phase === 'playing' && !G.replay) { stats.streak = 0; saveStats(); }
-    G.cancelled = true; G.phase = 'over';
+    G.cancelled = true; G.phase = 'over'; clearTimeout(G.botTimer);
     drags.forEach(d => d.ghost && d.ghost.remove()); drags.clear();
     closeOverlay();
     document.querySelectorAll('.count').forEach(c => c.remove());
@@ -1086,6 +1127,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     render(p); sfx.win(); confetti();
     if (G.kind === 'single') singleWin(p);
     else if (G.kind === 'online') { G.phase = 'waiting'; updateTop(); netSend({ type: 'solved' }); }
+    else if (G.kind === 'bot') botRoundOver(0, p.finish);
     else if (G.kind === 'race') raceWin(p);
     else { G.turnTimes[G.turn] = p.finish; endTurn(); }
   }
@@ -1179,6 +1221,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   }
   function giveUp() {
     if (!G || G.phase !== 'playing') return;
+    if (G.kind === 'bot') { players[0].active = false; botRoundOver(1, null, true); return; }
     if (G.kind === 'online') {
       const p = players[0]; p.active = false; G.phase = 'waiting';
       render(p); updateTop();
@@ -1200,6 +1243,94 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       const p = players[0]; p.active = false;
       G.turnTimes[G.turn] = Infinity; render(p);
       endTurn();
+    }
+  }
+
+  // ================= Bots =================
+  // Each bot follows a real solution, one piece at a time. sec = seconds per move on Medium; slip = chance a move undoes a piece.
+  const BOTS = {
+    pip:  { name: 'Pip',  level: 'Beginner',     c: 'var(--pd)', sec: [11, 20],   slip: .18, blurb: 'Still learning the pieces. Takes its time and often changes its mind.' },
+    cog:  { name: 'Cog',  level: 'Intermediate', c: 'var(--pf)', sec: [7, 12],    slip: .10, blurb: 'Knows the basics. Steady, with the odd wrong turn.' },
+    volt: { name: 'Volt', level: 'Advanced',     c: 'var(--ph)', sec: [4, 7.5],   slip: .05, blurb: 'Quick and rarely wrong. You will need a plan.' },
+    nova: { name: 'Nova', level: 'Expert',       c: 'var(--pa)', sec: [2.2, 4],   slip: 0,   blurb: 'Sees the whole board at once. Almost never makes a mistake.' },
+  };
+  const BOT_PACE = { easy: .8, medium: 1, hard: 1.5 };
+  const botCfg = { bot: 'cog', diff: 'medium', target: 3 };
+  const botRec = k => { stats.bots = stats.bots || {}; return stats.bots[k] = stats.bots[k] || { w: 0, l: 0 }; };
+  const botAvg = (b, diff) => 9 / (1 - 2 * b.slip) * (b.sec[0] + b.sec[1]) / 2 * BOT_PACE[diff] * 1000;
+
+  function renderBots() {
+    const wrap = $('#botList'); wrap.innerHTML = '';
+    for (const [key, b] of Object.entries(BOTS)) {
+      const card = h('button', 'card botcard', wrap);
+      card.id = 'bot-' + key; card.style.setProperty('--c', b.c);
+      card.setAttribute('aria-pressed', botCfg.bot === key);
+      const head = h('div', 'bhead', card);
+      h('span', 'av', head, b.name[0]);
+      const t = h('div', '', head); h('h3', '', t, b.name); h('span', 'lvl', t, b.level);
+      h('p', '', card, b.blurb);
+      const rec = botRec(key);
+      h('div', 'meta', card, `About ${fmtShort(botAvg(b, botCfg.diff))} on ${DIFFS[botCfg.diff].name} · Matches ${rec.w}–${rec.l}`);
+      card.addEventListener('click', () => { botCfg.bot = key; sfx.rotate(); renderBots(); });
+    }
+  }
+  for (const [id, key] of [['botDiff', 'diff'], ['botTarget', 'target']]) {
+    document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener('click', () => {
+      botCfg[key] = key === 'target' ? +b.dataset.v : b.dataset.v;
+      document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute('aria-pressed', x === b));
+      renderBots();
+    }));
+  }
+  $('#botStart').addEventListener('click', () => startBotMatch({ ...botCfg }));
+
+  function startBotMatch(cfg) {
+    const b = BOTS[cfg.bot];
+    setupSession({ kind: 'bot', bot: cfg.bot, diff: cfg.diff, target: cfg.target, names: ['You', b.name], scores: [0, 0], phase: 'idle', round: 0 });
+    botRound();
+  }
+  async function botRound() {
+    const round = ++G.round;
+    G.phase = 'countdown'; G.botPlaced = 0;
+    newPuzzle();
+    await wait(500);
+    await countdown();
+    if (!G || G.cancelled || G.round !== round) return;
+    activate();
+    runBot(round);
+  }
+  function runBot(round) {
+    const b = BOTS[G.bot], pace = BOT_PACE[G.diff];
+    const delay = () => (b.sec[0] + Math.random() * (b.sec[1] - b.sec[0])) * pace * 1000;
+    const step = () => {
+      if (!G || G.cancelled || G.kind !== 'bot' || G.round !== round || G.phase !== 'playing') return;
+      if (G.botPlaced > 0 && Math.random() < b.slip) G.botPlaced--;
+      else G.botPlaced++;
+      updateTop();
+      if (G.botPlaced >= 9) return botRoundOver(1, performance.now() - players[0].start);
+      G.botTimer = setTimeout(step, delay());
+    };
+    G.botTimer = setTimeout(step, delay() * 1.3); // a little extra time to read the board first
+  }
+  function botRoundOver(winner, time, gaveUp) {
+    if (!G || G.kind !== 'bot' || G.phase === 'over') return;
+    clearTimeout(G.botTimer);
+    G.phase = 'over';
+    const p = players[0], bot = G.names[1];
+    p.active = false;
+    if (winner === 1) { G.botPlaced = 9; reveal(p); sfx.bad(); }
+    G.scores[winner]++;
+    updateTop();
+    const sc = G.names.map((n, i) => [G.scores[i], n]);
+    const champ = G.scores.findIndex(v => v >= G.target);
+    if (champ >= 0) {
+      const rec = botRec(G.bot); champ === 0 ? rec.w++ : rec.l++; saveStats();
+      overlay({ title: champ === 0 ? `You beat ${bot}!` : `${bot} wins the match`,
+        text: `Final score ${G.scores[0]}–${G.scores[1]}. Your record against ${bot}: ${rec.w}–${rec.l}.`, stats: sc,
+        buttons: [['Rematch', () => startBotMatch({ bot: G.bot, diff: G.diff, target: G.target }), true], ['Pick another bot', () => show('scr-bot')], ['Menu', () => show('scr-menu')]] });
+    } else {
+      overlay({ title: winner === 0 ? 'You win the round!' : gaveUp ? `${bot} takes the round` : `${bot} got there first`,
+        text: winner === 0 ? `Finished in ${fmt(time)}, with ${bot} on ${G.botPlaced} of 9 pieces.` : gaveUp ? 'You gave up. Your board now shows one solution.' : `${bot} filled its board in ${fmt(time)}. Your board now shows one solution.`,
+        stats: sc, buttons: [['Next round', botRound, true], ['Menu', () => show('scr-menu')]] });
     }
   }
 
