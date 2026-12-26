@@ -4,7 +4,3 @@ services:
     runtime: static
     buildCommand: echo "No build step"
     staticPublishPath: .
-    routes:
-      - type: rewrite
-        source: /penta-rush
-        destination: /penta-rush.html
