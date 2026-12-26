@@ -202,6 +202,10 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .sq.eb { border-bottom-width: 4px; }
 .sq.el { border-left-width: 2px; }
 .sq.er { border-right-width: 2px; }
+/* Gridlines between the squares inside a piece */
+.sq.ir::after, .sq.ib::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.sq.ir::after { border-right: 1.5px solid color-mix(in oklab, var(--edge), transparent 25%); }
+.sq.ib::after { border-bottom: 1.5px solid color-mix(in oklab, var(--edge), transparent 25%); }
 .piece.sel { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 8px var(--c)); }
 .piece.shake { animation: shake .3s; }
 @keyframes shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
@@ -571,6 +575,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       const s = h('i', 'sq', el);
       const t = !set.has((r - 1) * 10 + c), b = !set.has((r + 1) * 10 + c), l = !set.has(r * 10 + c - 1), rt = !set.has(r * 10 + c + 1);
       if (t) s.classList.add('et'); if (b) s.classList.add('eb'); if (l) s.classList.add('el'); if (rt) s.classList.add('er');
+      if (!rt) s.classList.add('ir'); if (!b) s.classList.add('ib');
       s.style.cssText = `top:calc(var(${unit}) * ${r});left:calc(var(${unit}) * ${c});width:var(${unit});height:var(${unit});` +
         `border-radius:${t && l ? R : 0} ${t && rt ? R : 0} ${b && rt ? R : 0} ${b && l ? R : 0};`;
     }
