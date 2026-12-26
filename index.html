@@ -236,6 +236,41 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .ovstats div { display: grid; } .ovstats b { font-family: var(--display); font-weight: 400; font-size: 22px; } .ovstats span { font-size: 12px; color: var(--muted); }
 .ovbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .ovbtns .go { justify-self: auto; font-size: 17px; padding: 12px 22px; }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cardhead h3, .cardtitle { margin: 0; font-family: var(--display); font-weight: 400; font-size: 20px; }
+.net { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.net::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.net[data-s="online"] { color: var(--ok); }
+.net[data-s="online"]::before { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.net[data-s="connecting"]::before { background: var(--pc); animation: blink 1s infinite; }
+.net[data-s="unreachable"]::before, .net[data-s="unavailable"]::before, .net[data-s="off"]::before { background: var(--bad); }
+@keyframes blink { 50% { opacity: .3; } }
+.idrow, .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: start; }
+.split .go { justify-self: stretch; }
+.fcode, .gcode { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fcode b, .gcode b { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 22px; letter-spacing: .08em; padding: 6px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.gcode b { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 9vw, 52px); letter-spacing: .14em; color: var(--pc); padding: 8px 18px; text-shadow: 0 0 18px color-mix(in oklab, var(--pc) 50%, transparent); }
+.joinrow { display: flex; gap: 8px; }
+.joinrow input { flex: 1; min-width: 0; text-transform: uppercase; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .06em; }
+.friends { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.friends li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); flex-wrap: wrap; }
+.friends li.empty { background: transparent; color: var(--muted); padding: 4px 0; font-size: 14px; }
+.friends .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.friends .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.friends .who { flex: 1 1 140px; min-width: 0; display: grid; }
+.friends .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friends .who small { color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.lobby { display: grid; gap: 14px; justify-items: start; }
+.lobby p { margin: 0; }
+.slots { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; width: 100%; }
+.slots li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); flex-wrap: wrap; }
+.slots li.wait { border-style: dashed; color: var(--muted); background: transparent; }
+.slots .av { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--c); flex: none; }
+.slots .tag { margin-left: auto; font-size: 12px; color: var(--muted); }
+.go:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.invite { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 280; width: min(calc(100% - 32px), 460px); background: var(--surface); border: 1px solid var(--accent); border-radius: 16px; padding: 14px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; box-shadow: 0 0 40px -8px var(--accent); }
+.invite p { margin: 0; flex: 1 1 200px; }
+.invite .go { justify-self: auto; padding: 8px 18px; font-size: 15px; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 260; }
 @media (max-width: 560px) { .menuBtns { grid-template-columns: minmax(0, 1fr); } .topbar .clock { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
@@ -244,6 +279,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 </head>
 <body>
 <div id="floaters" aria-hidden="true"></div>
+<div class="invite" id="inviteBox" role="alert" hidden></div>
 <div class="app">
 
   <!-- MENU -->
@@ -252,7 +288,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     <p class="tagline">Seven blockers. Nine pieces. One 6 × 6 grid with exactly enough room. How fast can you fill it?</p>
     <div class="menuBtns">
       <button class="mbtn big" id="btn-play" style="--c:var(--accent)">Play</button>
-      <button class="mbtn" data-go="scr-mp" style="--c:var(--accent-2)"><span class="ic">⚔</span><span>Multiplayer<small>Race a friend on one device</small></span></button>
+      <button class="mbtn" data-go="scr-mp" style="--c:var(--accent-2)"><span class="ic">⚔</span><span>Multiplayer<small>Online with friends, or on one device</small></span></button>
       <button class="mbtn" id="btn-daily" style="--c:var(--pc)"><span class="ic">★</span><span>Daily Challenge<small id="dailySmall">Same puzzle for everyone today</small></span></button>
       <button class="mbtn" data-go="scr-how" style="--c:var(--pe)"><span class="ic">?</span><span>How to Play<small>Rules and controls</small></span></button>
       <button class="mbtn" data-go="scr-stats" style="--c:var(--pf)"><span class="ic">▦</span><span>Statistics<small>Best times and streaks</small></span></button>
@@ -270,13 +306,6 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   <section class="screen page" id="scr-mp" hidden>
     <div class="pagehead"><button class="back" data-go="scr-menu">← Menu</button><h2>Multiplayer</h2></div>
     <div class="card" style="display:grid;gap:18px">
-      <div class="field"><span>Mode</span>
-        <div class="seg" id="mpMode">
-          <button id="mp-race" data-v="race" aria-pressed="true">Side-by-side race</button>
-          <button id="mp-turns" data-v="turns" aria-pressed="false">Pass and play</button>
-        </div>
-        <small class="dailyNote" id="mpModeNote">Two boards on one screen. Both players drag at the same time, so a touchscreen works best.</small>
-      </div>
       <div class="field"><span>Difficulty</span>
         <div class="seg" id="mpDiff">
           <button id="mpd-easy" data-v="easy" aria-pressed="false">Easy</button>
@@ -291,12 +320,54 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
           <button id="mpt-5" data-v="5" aria-pressed="false">First to 5</button>
         </div>
       </div>
+    </div>
+
+    <div class="card" style="display:grid;gap:18px">
+      <div class="cardhead"><h3>Play online</h3><span class="net" id="netStatus" data-s="connecting">Connecting…</span></div>
+      <p class="dailyNote" id="netNote" hidden></p>
+      <div class="idrow">
+        <div class="field"><span>Your friend code</span><div class="fcode"><b id="myCode">––––-––––</b><button class="tbtn" id="copyCode">Copy</button></div></div>
+        <label class="field"><span>Your name</span><input type="text" id="myName" maxlength="16" autocomplete="off"></label>
+      </div>
+      <div class="split">
+        <div class="field"><span>Start a game</span><button class="go" id="createGame">Create game</button><small class="dailyNote">You get a game code to share with your opponent.</small></div>
+        <div class="field"><span>Have a game code?</span><div class="joinrow"><input type="text" id="joinCode" placeholder="K7Q2M" maxlength="5" autocomplete="off"><button class="tbtn" id="joinBtn">Join game</button></div></div>
+      </div>
+      <div class="field"><span>Friends</span>
+        <div class="joinrow"><input type="text" id="addFriend" placeholder="Friend code, e.g. AB3D-9KQ2" maxlength="9" autocomplete="off"><button class="tbtn" id="addFriendBtn">Add friend</button></div>
+        <ul class="friends" id="friendList"></ul>
+      </div>
+    </div>
+
+    <div class="card" style="display:grid;gap:18px">
+      <h3 class="cardtitle">Same device</h3>
+      <div class="field"><span>Mode</span>
+        <div class="seg" id="mpMode">
+          <button id="mp-race" data-v="race" aria-pressed="true">Side-by-side race</button>
+          <button id="mp-turns" data-v="turns" aria-pressed="false">Pass and play</button>
+        </div>
+        <small class="dailyNote" id="mpModeNote">Two boards on one screen. Both players drag at the same time, so a touchscreen works best.</small>
+      </div>
       <div class="names">
         <label class="field"><span>Player 1</span><input type="text" id="name1" value="Player 1" maxlength="16"></label>
         <label class="field"><span>Player 2</span><input type="text" id="name2" value="Player 2" maxlength="16"></label>
       </div>
       <button class="go" id="mpStart">Start match</button>
     </div>
+  </section>
+
+  <!-- ONLINE LOBBY -->
+  <section class="screen page" id="scr-lobby" hidden>
+    <div class="pagehead"><button class="back" id="lobbyLeave">← Leave game</button><h2>Game lobby</h2></div>
+    <div class="card lobby">
+      <span class="label">Game code</span>
+      <div class="gcode"><b id="lobbyCode">-----</b><button class="tbtn" id="copyGame">Copy</button></div>
+      <p class="dailyNote" id="lobbyMeta"></p>
+      <ul class="slots" id="lobbySlots"></ul>
+      <p id="lobbyStatus"></p>
+      <button class="go" id="lobbyStart">Start match</button>
+    </div>
+    <div class="card" style="display:grid;gap:10px"><span class="label">Invite a friend</span><ul class="friends" id="lobbyFriends"></ul></div>
   </section>
 
   <!-- HOW TO PLAY -->
@@ -314,6 +385,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
         <li><b>Rotate:</b> press <b>R</b>, right-click the piece, tap it, or use the Rotate button.</li>
         <li><b>Flip:</b> press <b>F</b> or use the Flip button. Only the Hook and Zag pieces look different when flipped, so Flip is off for the rest.</li>
         <li><b>Reset:</b> sends every piece back to the tray in its starting position.</li>
+        <li><b>Online:</b> under Multiplayer, create a game and send the game code to your opponent, or add friends by their friend code and invite them straight from your friends list.</li>
         <li>R and F also work mid-drag. While you drag, green squares show a legal drop and red squares show a clash.</li>
       </ul>
     </div>
@@ -720,6 +792,10 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     p.lastPlaced = null;
     p.el.flip.disabled = !p.selected || !FLIPPABLE[p.selected];
     p.el.panel.classList.toggle('locked', !p.active);
+    if (G.kind === 'online' && p.active) {
+      const n = ORDER.filter(id => p.pieces[id].at).length;
+      if (n !== G.sentPlaced) { G.sentPlaced = n; netSend({ type: 'progress', placed: n }, true); }
+    }
   }
   const renderAll = () => players.forEach(render);
 
@@ -914,7 +990,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     $('#gClock').hidden = !settings.timer || G.kind === 'race';
   }
   function newPuzzle() {
-    const rng = G.daily ? mulberry(hashStr('gridwise-' + today())) : Math.random;
+    const rng = G.daily ? mulberry(hashStr('gridwise-' + today())) : G.kind === 'online' ? mulberry(G.seed) : Math.random;
     const puz = generate(G.diff, rng);
     G.blockers = puz.blockers; G.solutions = puz.solutions;
     for (const p of players) { resetPieces(p); p.selected = null; p.finish = null; p.penalty = 0; p.active = false; p.animBlk = true; p.el.panel.classList.remove('won'); }
@@ -922,12 +998,16 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     updateTop();
   }
   function updateTop() {
-    const d = DIFFS[G.diff];
-    $('#gKind').textContent = G.daily ? `Daily challenge · ${today()}` : G.kind === 'single' ? `${d.name}` : `${d.name} · ${G.kind === 'race' ? 'Race' : 'Pass and play'}${G.target > 1 ? ` · first to ${G.target}` : ''}`;
+    const d = DIFFS[G.diff], online = G.kind === 'online', r = net.room;
+    $('#gKind').textContent = G.daily ? `Daily challenge · ${today()}` : G.kind === 'single' ? `${d.name}`
+      : online ? `${d.name} · Online · game ${r ? r.code : ''}${r && r.target > 1 ? ` · first to ${r.target}` : ''}`
+      : `${d.name} · ${G.kind === 'race' ? 'Race' : 'Pass and play'}${G.target > 1 ? ` · first to ${G.target}` : ''}`;
     $('#gKind').className = 'label';
-    $('#gInfo').textContent = G.kind === 'turns' && G.phase !== 'over' ? `${G.names[G.turn]}’s turn` : `Blockers on ${G.blockers.map(cellName).join(' ')}`;
+    $('#gInfo').textContent = online ? `${net.opp ? net.opp.name : 'Opponent'}: ${net.oppPlaced} of 9 pieces placed`
+      : G.kind === 'turns' && G.phase !== 'over' ? `${G.names[G.turn]}’s turn` : `Blockers on ${G.blockers.map(cellName).join(' ')}`;
     const sc = $('#gScore'); sc.innerHTML = '';
-    if (G.kind !== 'single') G.names.forEach((n, i) => { const d = h('div', '', sc); h('b', '', d, G.scores[i]).style.color = i ? 'var(--accent-2)' : 'var(--accent)'; h('span', '', d, n); });
+    const entries = online ? onlineScores() : G.kind !== 'single' ? G.names.map((n, i) => [n, G.scores[i]]) : [];
+    entries.forEach(([n, v], i) => { const d = h('div', '', sc); h('b', '', d, v).style.color = i ? 'var(--accent-2)' : 'var(--accent)'; h('span', '', d, n); });
     $('#gGive').disabled = G.phase !== 'playing';
     $('#gHint').disabled = G.phase !== 'playing';
   }
@@ -991,6 +1071,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     if (p.el.clock) p.el.clock.textContent = fmt(p.finish);
     render(p); sfx.win(); confetti();
     if (G.kind === 'single') singleWin(p);
+    else if (G.kind === 'online') { G.phase = 'waiting'; updateTop(); netSend({ type: 'solved' }); }
     else if (G.kind === 'race') raceWin(p);
     else { G.turnTimes[G.turn] = p.finish; endTurn(); }
   }
@@ -1084,6 +1165,13 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   }
   function giveUp() {
     if (!G || G.phase !== 'playing') return;
+    if (G.kind === 'online') {
+      const p = players[0]; p.active = false; G.phase = 'waiting';
+      render(p); updateTop();
+      netSend({ type: 'giveup' });
+      toast(`You gave up this round. If ${net.opp ? net.opp.name : 'your opponent'} finishes, they win it.`);
+      return;
+    }
     if (G.kind === 'single') {
       const p = players[0]; p.active = false; G.phase = 'over';
       if (!G.replay) { stats.streak = 0; saveStats(); }
@@ -1101,6 +1189,248 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     }
   }
 
+  // ================= Online play =================
+  const FRIEND_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+  const net = { ws: null, state: 'connecting', retry: 0, ever: false, fatal: false, ident: store.get('identity', null), name: store.get('name', ''),
+    friends: store.get('friends', []), online: {}, room: null, opp: null, oppPlaced: 0, pendingInvite: null };
+  const saveFriends = () => store.set('friends', net.friends);
+  const myCode = () => net.ident && net.ident.code;
+  const watchFriends = () => netSend({ type: 'watch', codes: net.friends.map(f => f.code) }, true);
+
+  function setNet(state) {
+    net.state = state;
+    const el = $('#netStatus');
+    el.dataset.s = state;
+    el.textContent = { online: 'Online', connecting: 'Connecting…', unreachable: 'Can’t reach server', unavailable: 'Not available here', off: 'Paused' }[state];
+    const note = $('#netNote');
+    note.hidden = state === 'online' || state === 'connecting';
+    note.textContent = state === 'unavailable' ? 'Online play needs Gridwise to be opened from its web address, such as your Render site.'
+      : state === 'off' ? 'Gridwise is open in another tab, so online play moved there. Reload this page to play online here instead.'
+      : 'Can’t reach the Gridwise server. Online play only works on the hosted site. Retrying…';
+    $('#createGame').disabled = $('#joinBtn').disabled = state !== 'online';
+    renderFriends();
+  }
+  function netConnect() {
+    if (net.fatal) return setNet('off');
+    if (!/^https?:$/.test(location.protocol)) return setNet('unavailable');
+    let ws;
+    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`); }
+    catch (e) { return setNet('unavailable'); }
+    net.ws = ws;
+    if (net.state !== 'unreachable') setNet('connecting');
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', code: net.ident && net.ident.code, token: net.ident && net.ident.token, name: net.name }));
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } onNet(m); };
+    ws.onclose = () => {
+      if (net.ws !== ws) return;
+      net.ws = null;
+      if (net.fatal) return setNet('off');
+      if (net.state === 'online') toast('Lost connection to the server. Reconnecting…');
+      setNet(net.ever ? 'connecting' : 'unreachable');
+      setTimeout(netConnect, Math.min(10000, 1000 * 2 ** net.retry++));
+    };
+  }
+  function netSend(m, quiet) {
+    if (net.ws && net.ws.readyState === 1) { net.ws.send(JSON.stringify(m)); return true; }
+    if (!quiet) toast('Not connected to the game server. Check your connection and try again.');
+    return false;
+  }
+  function onNet(m) {
+    switch (m.type) {
+      case 'welcome':
+        net.ident = { code: m.code, token: m.token }; store.set('identity', net.ident);
+        net.ever = true; net.retry = 0;
+        net.name = m.name; store.set('name', net.name);
+        $('#myCode').textContent = m.code; $('#myName').value = net.name;
+        setNet('online');
+        watchFriends();
+        break;
+      case 'presence': {
+        net.online[m.code] = m.online;
+        const f = net.friends.find(x => x.code === m.code);
+        if (f && m.name && f.name !== m.name) { f.name = m.name; saveFriends(); }
+        renderFriends();
+        break;
+      }
+      case 'room': onRoom(m); break;
+      case 'round': onlineRound(m); break;
+      case 'progress': net.oppPlaced = m.placed; if (G && G.kind === 'online') updateTop(); break;
+      case 'gaveUp': toast(`${m.name} gave up this round. Finish your board to win it.`); break;
+      case 'roundOver': onlineRoundOver(m); break;
+      case 'left': toast(`${m.name} left the game.`); break;
+      case 'invite': showInvite(m); break;
+      case 'info': toast(m.msg); break;
+      case 'error': toast(m.msg); if (m.fatal) net.fatal = true; break;
+    }
+  }
+
+  function onRoom(m) {
+    net.room = m.code ? m : null;
+    if (!net.room) { if (!$('#scr-lobby').hidden) show('scr-mp'); return; }
+    net.opp = m.players.find(p => p.code !== myCode()) || null;
+    if (net.pendingInvite && m.players.length === 1) { netSend({ type: 'invite', to: net.pendingInvite }, true); net.pendingInvite = null; }
+    if (G && G.kind === 'online') {
+      updateTop();
+      if (m.phase === 'lobby' && G.phase !== 'left') {
+        G.phase = 'left'; players[0].active = false; render(players[0]); updateTop();
+        overlay({ title: 'Your opponent left', text: 'The match is over. Wait in the lobby for someone new to join with your game code.',
+          buttons: [['Back to lobby', showLobby, true], ['Leave game', leaveOnline]] });
+      }
+      return;
+    }
+    showLobby();
+  }
+  function showLobby() { if ($('#scr-lobby').hidden) show('scr-lobby'); renderLobby(); }
+  function leaveOnline() { netSend({ type: 'leave' }, true); net.room = null; show('scr-mp'); }
+  function onlineScores() {
+    const r = net.room; if (!r) return [];
+    const me = r.players.find(x => x.code === myCode()), op = r.players.find(x => x.code !== myCode());
+    return [[me ? me.name : 'You', me ? me.score : 0], [op ? op.name : 'Opponent', op ? op.score : 0]];
+  }
+
+  function renderLobby() {
+    const r = net.room; if (!r) return;
+    $('#lobbyCode').textContent = r.code;
+    $('#lobbyMeta').textContent = `${DIFFS[r.diff].name} · ${r.target > 1 ? `first to ${r.target} wins` : 'single round'}. Share the code with your opponent so they can join.`;
+    const ul = $('#lobbySlots'); ul.innerHTML = '';
+    for (let i = 0; i < 2; i++) {
+      const pl = r.players[i], li = h('li', pl ? '' : 'wait', ul);
+      if (!pl) { h('span', '', li, 'Waiting for a player to join…'); continue; }
+      h('span', 'av', li, (pl.name || '?')[0].toUpperCase()).style.setProperty('--c', i ? 'var(--accent-2)' : 'var(--accent)');
+      h('b', '', li, pl.name + (pl.code === myCode() ? ' (you)' : ''));
+      const tags = [pl.code === r.host ? 'Host' : '', pl.connected ? '' : 'Reconnecting…', pl.ready ? 'Ready' : '', r.round ? `${pl.score} won` : ''].filter(Boolean);
+      h('span', 'tag', li, tags.join(' · '));
+    }
+    const host = r.host === myCode(), full = r.players.length === 2, me = r.players.find(p => p.code === myCode());
+    const btn = $('#lobbyStart');
+    let status;
+    if (!full) { btn.hidden = !host; btn.disabled = true; btn.textContent = 'Start match'; status = 'Share the game code, or invite a friend below.'; }
+    else if (r.phase === 'lobby') {
+      btn.hidden = !host; btn.disabled = false; btn.textContent = 'Start match';
+      status = host ? 'Both players are here. Start when you’re ready.' : `Waiting for ${(r.players.find(p => p.code === r.host) || {}).name || 'the host'} to start the match.`;
+    } else if (r.phase === 'countdown' || r.phase === 'playing') { btn.hidden = true; status = 'A round is in progress. You’ll join the next one.'; }
+    else {
+      btn.hidden = false; btn.disabled = !!(me && me.ready);
+      btn.textContent = me && me.ready ? 'Waiting for opponent…' : r.phase === 'match' ? 'Ready for a rematch' : 'Ready for next round';
+      status = 'The next round starts when both players are ready.';
+    }
+    $('#lobbyStatus').textContent = status;
+    renderFriends();
+  }
+
+  function renderFriends() {
+    for (const [sel, inLobby] of [['#friendList', false], ['#lobbyFriends', true]]) {
+      const ul = $(sel); ul.innerHTML = '';
+      if (!net.friends.length) {
+        h('li', 'empty', ul, inLobby ? 'No friends yet. Add them on the Multiplayer screen using their friend code.' : 'No friends yet. Ask a friend for their friend code and add it here.');
+        continue;
+      }
+      for (const f of net.friends) {
+        const on = net.state === 'online' && !!net.online[f.code];
+        const li = h('li', '', ul);
+        h('span', 'dot' + (on ? ' on' : ''), li).title = on ? 'Online' : 'Offline';
+        const who = h('span', 'who', li);
+        h('b', '', who, f.name || 'New friend');
+        h('small', '', who, `${f.code} · ${on ? 'online' : 'offline'}`);
+        const inv = h('button', 'tbtn', li, 'Invite');
+        inv.disabled = !on || (inLobby && net.room && net.room.players.length >= 2);
+        inv.addEventListener('click', () => inviteFriend(f));
+        if (!inLobby) {
+          const rm = h('button', 'tbtn', li, 'Remove');
+          rm.addEventListener('click', () => { net.friends = net.friends.filter(x => x !== f); saveFriends(); watchFriends(); renderFriends(); toast(`Removed ${f.name || f.code} from your friends.`); });
+        }
+      }
+    }
+  }
+  function inviteFriend(f) {
+    if (net.room) { netSend({ type: 'invite', to: f.code }); return; }
+    net.pendingInvite = f.code;
+    netSend({ type: 'create', diff: mp.diff, target: mp.target });
+  }
+  let inviteTimer;
+  function showInvite(m) {
+    const box = $('#inviteBox'); box.innerHTML = '';
+    const p = h('p', '', box); h('b', '', p, m.name); p.append(` invited you to a ${DIFFS[m.diff] ? DIFFS[m.diff].name : ''} game.`);
+    const join = h('button', 'go', box, 'Join');
+    const no = h('button', 'tbtn', box, 'Decline');
+    join.addEventListener('click', () => { box.hidden = true; if (G) show('scr-mp'); netSend({ type: 'join', room: m.room }); });
+    no.addEventListener('click', () => { box.hidden = true; });
+    box.hidden = false; sfx.tick();
+    clearTimeout(inviteTimer); inviteTimer = setTimeout(() => { box.hidden = true; }, 30000);
+  }
+
+  function onlineRound(m) {
+    if (!G || G.kind !== 'online') setupSession({ kind: 'online', diff: m.diff, names: ['You', 'Opponent'], scores: [0, 0], phase: 'idle' });
+    closeOverlay();
+    G.diff = m.diff; G.seed = m.seed; G.round = m.round; G.phase = 'countdown'; G.sentPlaced = 0;
+    net.oppPlaced = 0;
+    newPuzzle();
+    const round = m.round;
+    (async () => {
+      await wait(Math.max(0, m.startIn - 2350));
+      if (!G || G.kind !== 'online' || G.round !== round || G.cancelled) return;
+      await countdown();
+      if (!G || G.kind !== 'online' || G.round !== round || G.cancelled) return;
+      activate();
+    })();
+  }
+  function onlineRoundOver(m) {
+    if (!G || G.kind !== 'online') { renderLobby(); return; }
+    const p = players[0], me = myCode(), iWon = m.winner === me;
+    const oppName = net.opp ? net.opp.name : 'Opponent';
+    p.active = false; G.phase = 'over';
+    if (!iWon) { reveal(p); sfx.bad(); }
+    updateTop();
+    stats.mp.rounds++; saveStats();
+    const score = [[m.scores[me] || 0, net.name || 'You'], [net.opp ? m.scores[net.opp.code] || 0 : 0, oppName]];
+    const ready = () => {
+      netSend({ type: 'ready' });
+      overlay({ title: 'Ready!', text: `Waiting for ${oppName} to be ready…`, buttons: [['Leave game', leaveOnline]] });
+    };
+    if (m.champion) {
+      overlay({ title: m.champion === me ? 'You win the match!' : `${oppName} wins the match`,
+        text: m.winner ? `Last round finished in ${fmt(m.time)}.` : 'The last round was void.', stats: score,
+        buttons: [['Rematch', ready, true], ['Leave game', leaveOnline]] });
+    } else {
+      overlay({ title: !m.winner ? 'Round void' : iWon ? 'You win the round!' : `${oppName} wins the round`,
+        text: !m.winner ? 'Both players gave up. Your board shows one solution.' : `Finished in ${fmt(m.time)}.${iWon ? '' : ' Your board now shows one solution.'}`, stats: score,
+        buttons: [['Next round', ready, true], ['Leave game', leaveOnline]] });
+    }
+  }
+
+  function copyText(text, btn) {
+    const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1400); };
+    const fail = () => toast(`Copy this code: ${text}`);
+    try { navigator.clipboard.writeText(text).then(done, fail); } catch (e) { fail(); }
+  }
+  function normFriend(v) { const x = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return x.length === 8 ? `${x.slice(0, 4)}-${x.slice(4)}` : x; }
+  $('#addFriendBtn').addEventListener('click', () => {
+    const code = normFriend($('#addFriend').value);
+    if (!FRIEND_RE.test(code)) return toast('Friend codes are eight letters and numbers, like AB3D-9KQ2.');
+    if (code === myCode()) return toast('That’s your own friend code.');
+    if (net.friends.some(f => f.code === code)) return toast('That friend is already on your list.');
+    net.friends.push({ code, name: null }); saveFriends();
+    $('#addFriend').value = '';
+    watchFriends(); renderFriends();
+    toast('Friend added. They show as online whenever they have Gridwise open.');
+  });
+  $('#joinBtn').addEventListener('click', () => {
+    const code = $('#joinCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) return toast('Game codes are five letters and numbers, like K7Q2M.');
+    netSend({ type: 'join', room: code });
+  });
+  $('#addFriend').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addFriendBtn').click(); });
+  $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
+  $('#createGame').addEventListener('click', () => netSend({ type: 'create', diff: mp.diff, target: mp.target }));
+  $('#myName').addEventListener('change', e => {
+    net.name = e.target.value.trim().slice(0, 16) || 'Player';
+    e.target.value = net.name; store.set('name', net.name);
+    netSend({ type: 'rename', name: net.name }, true);
+  });
+  $('#copyCode').addEventListener('click', e => copyText(myCode() || '', e.currentTarget));
+  $('#copyGame').addEventListener('click', e => copyText(net.room ? net.room.code : '', e.currentTarget));
+  $('#lobbyLeave').addEventListener('click', leaveOnline);
+  $('#lobbyStart').addEventListener('click', () => { const r = net.room; if (r) netSend({ type: r.phase === 'lobby' ? 'start' : 'ready' }); });
+
   function tick() {
     if (G && G.phase === 'playing') {
       if (G.kind === 'race') players.forEach(p => { if (p.active) p.el.clock.textContent = fmtShort(elapsed(p)); });
@@ -1111,12 +1441,15 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   }
   requestAnimationFrame(tick);
 
-  $('#gBack').addEventListener('click', () => show('scr-menu'));
+  $('#gBack').addEventListener('click', () => G && G.kind === 'online' ? leaveOnline() : show('scr-menu'));
   $('#gHint').addEventListener('click', hint);
   $('#gGive').addEventListener('click', giveUp);
   $('#gNew').addEventListener('click', () => G && newSingle());
 
+  $('#myCode').textContent = myCode() || '––––-––––';
+  $('#myName').value = net.name;
   show('scr-menu');
+  netConnect();
 })();
 </script>
 </body>

@@ -1,6 +1,6 @@
 services:
   - type: web
     name: gridwise
-    runtime: static
-    buildCommand: echo "No build step"
-    staticPublishPath: .
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
