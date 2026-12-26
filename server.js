@@ -1,6 +1,6 @@
 'use strict';
 // Gridwise server: serves the game page and runs online play over WebSockets.
-// Friend codes identify players; game codes identify two-player rooms. State lives in memory.
+// Friend codes identify players; game codes identify rooms (any number of players, host starts each round). State lives in memory.
 
 const http = require('http');
 const fs = require('fs');
@@ -15,7 +15,7 @@ const FRIEND_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 const DIFFS = new Set(['easy', 'medium', 'hard']);
 const TARGETS = new Set([1, 3, 5]);
 const COUNTDOWN_MS = 3500;
-const MAX_PLAYERS = 2;
+const MIN_PLAYERS = 2; // rooms have no upper limit
 const DROP_AFTER_MS = 120000;
 
 const users = new Map();    // friend code -> { code, token, name, ws, room, watching, dropTimer }
@@ -46,13 +46,18 @@ function roomState(room) {
     type: 'room', code: room.code, host: room.host, diff: room.diff, target: room.target, phase: room.phase, round: room.round,
     players: room.players.map(c => {
       const u = users.get(c);
-      return { code: c, name: u ? u.name : 'Player', score: room.scores[c] || 0, connected: !!(u && u.ws), ready: room.ready.has(c) };
+      return { code: c, name: u ? u.name : 'Player', score: room.scores[c] || 0, connected: !!(u && u.ws), out: room.gaveUp.has(c) };
     }),
   };
 }
 function broadcast(room, msg, except) { for (const c of room.players) if (c !== except) sendTo(c, msg); }
 const pushRoom = room => broadcast(room, roomState(room));
 const resetScores = room => { for (const c of room.players) room.scores[c] = 0; };
+const isOnline = c => { const u = users.get(c); return !!(u && u.ws); };
+// End the round as void once nobody who could still finish is left
+function checkAllOut(room) {
+  if (room.phase === 'playing' && room.players.every(c => room.gaveUp.has(c) || !isOnline(c))) endRound(room, null);
+}
 
 function leaveRoom(u) {
   const room = rooms.get(u.room);
@@ -60,18 +65,18 @@ function leaveRoom(u) {
   if (!room) return;
   room.players = room.players.filter(c => c !== u.code);
   delete room.scores[u.code];
-  clearTimeout(room.timer);
-  if (!room.players.length) { rooms.delete(room.code); return; }
+  if (!room.players.length) { clearTimeout(room.timer); rooms.delete(room.code); return; }
   if (room.host === u.code) room.host = room.players[0];
-  room.phase = 'lobby'; room.ready.clear(); resetScores(room);
   broadcast(room, { type: 'left', name: u.name });
+  if (room.players.length < MIN_PLAYERS) { clearTimeout(room.timer); room.phase = 'lobby'; resetScores(room); }
+  else checkAllOut(room);
   pushRoom(room);
 }
 
 function startRound(room) {
   room.round++;
   room.phase = 'countdown';
-  room.finished = {}; room.gaveUp = new Set(); room.ready.clear();
+  room.finished = {}; room.gaveUp = new Set();
   room.seed = crypto.randomBytes(4).readUInt32LE(0);
   room.startAt = Date.now() + COUNTDOWN_MS;
   broadcast(room, { type: 'round', seed: room.seed, diff: room.diff, round: room.round, startIn: COUNTDOWN_MS });
@@ -84,7 +89,9 @@ function endRound(room, winner) {
   if (winner) room.scores[winner] = (room.scores[winner] || 0) + 1;
   const champion = room.players.find(c => room.scores[c] >= room.target) || null;
   room.phase = champion ? 'match' : 'over';
-  broadcast(room, { type: 'roundOver', winner, time: winner ? room.finished[winner] : null, champion, scores: { ...room.scores } });
+  const name = c => (users.get(c) || {}).name || 'Player';
+  broadcast(room, { type: 'roundOver', winner, winnerName: winner ? name(winner) : null, time: winner ? room.finished[winner] : null,
+    champion, championName: champion ? name(champion) : null, scores: { ...room.scores } });
   pushRoom(room);
 }
 
@@ -109,7 +116,7 @@ const handlers = {
     if (u.room) leaveRoom(u);
     const room = {
       code: newRoomCode(), host: u.code, diff: DIFFS.has(m.diff) ? m.diff : 'medium', target: TARGETS.has(m.target) ? m.target : 3,
-      players: [u.code], scores: { [u.code]: 0 }, ready: new Set(), phase: 'lobby', round: 0, finished: {}, gaveUp: new Set(), timer: null,
+      players: [u.code], scores: { [u.code]: 0 }, phase: 'lobby', round: 0, finished: {}, gaveUp: new Set(), timer: null,
     };
     rooms.set(room.code, room);
     u.room = room.code;
@@ -120,10 +127,10 @@ const handlers = {
     const room = rooms.get(code);
     if (!room) return send(u.ws, { type: 'error', msg: `No game found with code ${code || '(blank)'}. Check the code with the host.` });
     if (room.players.includes(u.code)) { u.room = room.code; return pushRoom(room); }
-    if (room.players.length >= MAX_PLAYERS) return send(u.ws, { type: 'error', msg: 'That game already has two players.' });
     if (u.room) leaveRoom(u);
     room.players.push(u.code);
     room.scores[u.code] = 0;
+    if (room.phase === 'countdown' || room.phase === 'playing') room.gaveUp.add(u.code); // joins from the next round
     u.room = room.code;
     pushRoom(room);
   },
@@ -131,21 +138,13 @@ const handlers = {
     leaveRoom(u);
     send(u.ws, { type: 'room', code: null });
   },
+  // Only the host starts the match and each round after it
   start(u) {
     const room = rooms.get(u.room);
-    if (!room || room.host !== u.code || room.phase !== 'lobby') return;
-    if (room.players.length < MAX_PLAYERS) return send(u.ws, { type: 'error', msg: 'Waiting for a second player to join.' });
-    resetScores(room);
+    if (!room || room.host !== u.code || !['lobby', 'over', 'match'].includes(room.phase)) return;
+    if (room.players.length < MIN_PLAYERS) return send(u.ws, { type: 'error', msg: 'Waiting for at least one more player to join.' });
+    if (room.phase !== 'over') resetScores(room);
     startRound(room);
-  },
-  ready(u) {
-    const room = rooms.get(u.room);
-    if (!room || (room.phase !== 'over' && room.phase !== 'match')) return;
-    room.ready.add(u.code);
-    if (room.players.length === MAX_PLAYERS && room.players.every(c => room.ready.has(c))) {
-      if (room.phase === 'match') resetScores(room);
-      startRound(room);
-    } else pushRoom(room);
   },
   progress(u, m) {
     const room = rooms.get(u.room);
@@ -163,12 +162,12 @@ const handlers = {
     if (!room || room.phase !== 'playing') return;
     room.gaveUp.add(u.code);
     broadcast(room, { type: 'gaveUp', from: u.code, name: u.name }, u.code);
-    if (room.players.every(c => room.gaveUp.has(c))) endRound(room, null);
+    pushRoom(room);
+    checkAllOut(room);
   },
   invite(u, m) {
     const room = rooms.get(u.room);
     if (!room) return send(u.ws, { type: 'error', msg: 'Create a game first, then invite a friend.' });
-    if (room.players.length >= MAX_PLAYERS) return send(u.ws, { type: 'error', msg: 'Your game is already full.' });
     const t = users.get(m.to);
     if (!t || !t.ws) return send(u.ws, { type: 'error', msg: 'That friend is offline right now.' });
     send(t.ws, { type: 'invite', from: u.code, name: u.name, room: room.code, diff: room.diff });
@@ -222,11 +221,9 @@ wss.on('connection', ws => {
       const room = rooms.get(u.room);
       if (room) {
         // Rejoining mid-round: sit this round out, play the next one
-        if (room.phase === 'countdown' || room.phase === 'playing') {
-          room.gaveUp.add(u.code);
-          if (room.phase === 'playing' && room.players.every(c => room.gaveUp.has(c))) endRound(room, null);
-        }
+        if (room.phase === 'countdown' || room.phase === 'playing') room.gaveUp.add(u.code);
         pushRoom(room);
+        checkAllOut(room);
       } else u.room = null;
       return;
     }
@@ -243,6 +240,7 @@ wss.on('connection', ws => {
     const room = rooms.get(u.room);
     if (room) {
       pushRoom(room);
+      checkAllOut(room);
       u.dropTimer = setTimeout(() => { if (!u.ws) leaveRoom(u); }, DROP_AFTER_MS);
     }
   });

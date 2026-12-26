@@ -292,6 +292,19 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .botcard .meta { font-size: 13px; font-variant-numeric: tabular-nums; }
 .oppbar { width: min(220px, 100%); height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .oppbar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); transition: width .35s ease-out; }
+.leader { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.leader > .label { width: 100%; }
+.lchip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); min-width: 0; max-width: 100%; }
+.lchip.me { border-color: var(--accent); box-shadow: 0 0 14px -4px var(--accent); }
+.lchip.out, .lchip.off { opacity: .55; }
+.lchip .rk { font-family: var(--display); font-size: 16px; color: var(--muted); min-width: 1.2ch; text-align: center; }
+.lchip:first-of-type .rk { color: var(--pc); }
+.lchip .nm { display: grid; gap: 4px; min-width: 0; }
+.lchip .nm b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
+.lbar { width: 90px; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-2); transition: width .35s ease-out; }
+.lchip.me .lbar i { background: var(--accent); }
+.lchip .sc { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 260; }
 @media (max-width: 560px) { .menuBtns { grid-template-columns: minmax(0, 1fr); } .topbar .clock { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
@@ -352,7 +365,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
         <label class="field"><span>Your name</span><input type="text" id="myName" maxlength="16" autocomplete="off"></label>
       </div>
       <div class="split">
-        <div class="field"><span>Start a game</span><button class="go" id="createGame">Create game</button><small class="dailyNote">You get a game code to share with your opponent.</small></div>
+        <div class="field"><span>Start a game</span><button class="go" id="createGame">Create game</button><small class="dailyNote">You get a game code to share. Anyone with it can join, and you start the match when everyone’s in.</small></div>
         <div class="field"><span>Have a game code?</span><div class="joinrow"><input type="text" id="joinCode" placeholder="K7Q2M" maxlength="5" autocomplete="off"><button class="tbtn" id="joinBtn">Join game</button></div></div>
       </div>
       <div class="field"><span>Friends</span>
@@ -477,6 +490,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       <button class="tbtn" id="gNew">New puzzle</button>
       <div class="clock" id="gClock">0:00</div>
     </div>
+    <div class="leader" id="leader" hidden></div>
     <div class="arena" id="arena"></div>
   </section>
 </div>
@@ -845,7 +859,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     p.el.panel.classList.toggle('locked', !p.active);
     if (G.kind === 'online' && p.active) {
       const n = ORDER.filter(id => p.pieces[id].at).length;
-      if (n !== G.sentPlaced) { G.sentPlaced = n; netSend({ type: 'progress', placed: n }, true); }
+      if (n !== G.sentPlaced) { G.sentPlaced = n; netSend({ type: 'progress', placed: n }, true); renderLeader(); }
     }
   }
   const renderAll = () => players.forEach(render);
@@ -1055,14 +1069,16 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       : online ? `${d.name} · Online · game ${r ? r.code : ''}${r && r.target > 1 ? ` · first to ${r.target}` : ''}`
       : `${d.name} · ${G.kind === 'race' ? 'Race' : 'Pass and play'}${G.target > 1 ? ` · first to ${G.target}` : ''}`;
     $('#gKind').className = 'label';
-    $('#gInfo').textContent = G.kind === 'bot' ? `${G.names[1]}: ${G.botPlaced || 0} of 9 pieces placed` : online ? `${net.opp ? net.opp.name : 'Opponent'}: ${net.oppPlaced} of 9 pieces placed`
+    $('#gInfo').textContent = G.kind === 'bot' ? `${G.names[1]}: ${G.botPlaced || 0} of 9 pieces placed` : online ? `${others().length} opponent${others().length === 1 ? '' : 's'} · first to fill the board wins the round`
       : G.kind === 'turns' && G.phase !== 'over' ? `${G.names[G.turn]}’s turn` : `Blockers on ${G.blockers.map(cellName).join(' ')}`;
     const sc = $('#gScore'); sc.innerHTML = '';
-    const entries = online ? onlineScores() : G.kind !== 'single' ? G.names.map((n, i) => [n, G.scores[i]]) : [];
+    const entries = G.kind !== 'single' && !online ? G.names.map((n, i) => [n, G.scores[i]]) : [];
+    sc.hidden = !entries.length;
     entries.forEach(([n, v], i) => { const d = h('div', '', sc); h('b', '', d, v).style.color = i ? 'var(--accent-2)' : 'var(--accent)'; h('span', '', d, n); });
     $('#gGive').disabled = G.phase !== 'playing';
     $('#gHint').disabled = G.phase !== 'playing';
-    const bar = $('#oppBar'), placed = G.kind === 'bot' ? G.botPlaced || 0 : online ? net.oppPlaced : null;
+    renderLeader();
+    const bar = $('#oppBar'), placed = G.kind === 'bot' ? G.botPlaced || 0 : null;
     bar.hidden = placed == null;
     if (placed != null) bar.firstChild.style.width = `${placed / 9 * 100}%`;
   }
@@ -1226,7 +1242,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       const p = players[0]; p.active = false; G.phase = 'waiting';
       render(p); updateTop();
       netSend({ type: 'giveup' });
-      toast(`You gave up this round. If ${net.opp ? net.opp.name : 'your opponent'} finishes, they win it.`);
+      toast('You gave up this round. The first player to finish wins it.');
       return;
     }
     if (G.kind === 'single') {
@@ -1337,7 +1353,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   // ================= Online play =================
   const FRIEND_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
   const net = { ws: null, state: 'connecting', retry: 0, ever: false, fatal: false, ident: store.get('identity', null), name: store.get('name', ''),
-    friends: store.get('friends', []), online: {}, room: null, opp: null, oppPlaced: 0, pendingInvite: null };
+    friends: store.get('friends', []), online: {}, room: null, progress: {}, pendingInvite: null };
   const saveFriends = () => store.set('friends', net.friends);
   const myCode = () => net.ident && net.ident.code;
   const watchFriends = () => netSend({ type: 'watch', codes: net.friends.map(f => f.code) }, true);
@@ -1398,7 +1414,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       }
       case 'room': onRoom(m); break;
       case 'round': onlineRound(m); break;
-      case 'progress': net.oppPlaced = m.placed; if (G && G.kind === 'online') updateTop(); break;
+      case 'progress': net.progress[m.from] = m.placed; if (G && G.kind === 'online') renderLeader(); break;
       case 'gaveUp': toast(`${m.name} gave up this round. Finish your board to win it.`); break;
       case 'roundOver': onlineRoundOver(m); break;
       case 'left': toast(`${m.name} left the game.`); break;
@@ -1408,56 +1424,70 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     }
   }
 
+  const others = () => net.room ? net.room.players.filter(p => p.code !== myCode()) : [];
+  const isHost = () => !!net.room && net.room.host === myCode();
+  const hostName = () => { const r = net.room, hp = r && r.players.find(p => p.code === r.host); return hp ? hp.name : 'the host'; };
+
   function onRoom(m) {
     net.room = m.code ? m : null;
     if (!net.room) { if (!$('#scr-lobby').hidden) show('scr-mp'); return; }
-    net.opp = m.players.find(p => p.code !== myCode()) || null;
     if (net.pendingInvite && m.players.length === 1) { netSend({ type: 'invite', to: net.pendingInvite }, true); net.pendingInvite = null; }
     if (G && G.kind === 'online') {
       updateTop();
       if (m.phase === 'lobby' && G.phase !== 'left') {
         G.phase = 'left'; players[0].active = false; render(players[0]); updateTop();
-        overlay({ title: 'Your opponent left', text: 'The match is over. Wait in the lobby for someone new to join with your game code.',
+        overlay({ title: 'Everyone else left', text: 'The match is over. Wait in the lobby for new players to join with your game code.',
           buttons: [['Back to lobby', showLobby, true], ['Leave game', leaveOnline]] });
-      }
+      } else if (G.phase === 'over' && G.lastOver && G.overHost !== isHost()) showOnlineOver(G.lastOver); // host changed
       return;
     }
     showLobby();
   }
   function showLobby() { if ($('#scr-lobby').hidden) show('scr-lobby'); renderLobby(); }
   function leaveOnline() { netSend({ type: 'leave' }, true); net.room = null; show('scr-mp'); }
-  function onlineScores() {
-    const r = net.room; if (!r) return [];
-    const me = r.players.find(x => x.code === myCode()), op = r.players.find(x => x.code !== myCode());
-    return [[me ? me.name : 'You', me ? me.score : 0], [op ? op.name : 'Opponent', op ? op.score : 0]];
-  }
 
+  function renderLeader() {
+    const box = $('#leader'), r = net.room;
+    const on = !!(G && G.kind === 'online' && r && players[0]);
+    box.hidden = !on;
+    if (!on) return;
+    const mine = ORDER.filter(id => players[0].pieces[id].at).length;
+    const rows = r.players.map(pl => ({ ...pl, me: pl.code === myCode(), placed: pl.code === myCode() ? mine : net.progress[pl.code] || 0 }));
+    rows.sort((a, b) => b.score - a.score || b.placed - a.placed || a.name.localeCompare(b.name));
+    box.innerHTML = '';
+    h('span', 'label', box, `Leaderboard · ${rows.length} players · first to ${r.target} win${r.target === 1 ? '' : 's'}`);
+    rows.forEach((pl, i) => {
+      const c = h('div', 'lchip' + (pl.me ? ' me' : '') + (pl.out ? ' out' : '') + (pl.connected ? '' : ' off'), box);
+      h('span', 'rk', c, i + 1);
+      const t = h('span', 'nm', c);
+      h('b', '', t, pl.me ? `${pl.name} (you)` : pl.name);
+      h('i', '', h('span', 'lbar', t)).style.width = `${pl.placed / 9 * 100}%`;
+      h('span', 'sc', c, `${pl.score} win${pl.score === 1 ? '' : 's'}`);
+      c.title = !pl.connected ? 'Reconnecting…' : pl.out ? 'Sitting out this round' : `${pl.placed} of 9 pieces placed`;
+    });
+  }
   function renderLobby() {
     const r = net.room; if (!r) return;
     $('#lobbyCode').textContent = r.code;
-    $('#lobbyMeta').textContent = `${DIFFS[r.diff].name} · ${r.target > 1 ? `first to ${r.target} wins` : 'single round'}. Share the code with your opponent so they can join.`;
+    $('#lobbyMeta').textContent = `${DIFFS[r.diff].name} · ${r.target > 1 ? `first to ${r.target} wins` : 'single round'} · any number of players. Share the code so others can join.`;
     const ul = $('#lobbySlots'); ul.innerHTML = '';
-    for (let i = 0; i < 2; i++) {
-      const pl = r.players[i], li = h('li', pl ? '' : 'wait', ul);
-      if (!pl) { h('span', '', li, 'Waiting for a player to join…'); continue; }
-      h('span', 'av', li, (pl.name || '?')[0].toUpperCase()).style.setProperty('--c', i ? 'var(--accent-2)' : 'var(--accent)');
+    const rows = [...r.players].sort((a, b) => (r.round ? b.score - a.score : 0));
+    rows.forEach((pl, i) => {
+      const li = h('li', '', ul);
+      h('span', 'av', li, (pl.name || '?')[0].toUpperCase()).style.setProperty('--c', `var(--${COLORS[r.players.indexOf(pl) % COLORS.length]})`);
       h('b', '', li, pl.name + (pl.code === myCode() ? ' (you)' : ''));
-      const tags = [pl.code === r.host ? 'Host' : '', pl.connected ? '' : 'Reconnecting…', pl.ready ? 'Ready' : '', r.round ? `${pl.score} won` : ''].filter(Boolean);
+      const tags = [pl.code === r.host ? 'Host' : '', pl.connected ? '' : 'Reconnecting…', r.round ? `${pl.score} win${pl.score === 1 ? '' : 's'}` : ''].filter(Boolean);
       h('span', 'tag', li, tags.join(' · '));
-    }
-    const host = r.host === myCode(), full = r.players.length === 2, me = r.players.find(p => p.code === myCode());
-    const btn = $('#lobbyStart');
+    });
+    h('li', 'wait', ul).textContent = r.players.length < 2 ? 'Waiting for players to join…' : 'More players can still join with the game code.';
+    const btn = $('#lobbyStart'), enough = r.players.length >= 2;
+    btn.hidden = !isHost();
+    btn.disabled = !enough || r.phase === 'countdown' || r.phase === 'playing';
+    btn.textContent = r.phase === 'over' ? 'Start next round' : r.phase === 'match' ? 'Start rematch' : 'Start game';
     let status;
-    if (!full) { btn.hidden = !host; btn.disabled = true; btn.textContent = 'Start match'; status = 'Share the game code, or invite a friend below.'; }
-    else if (r.phase === 'lobby') {
-      btn.hidden = !host; btn.disabled = false; btn.textContent = 'Start match';
-      status = host ? 'Both players are here. Start when you’re ready.' : `Waiting for ${(r.players.find(p => p.code === r.host) || {}).name || 'the host'} to start the match.`;
-    } else if (r.phase === 'countdown' || r.phase === 'playing') { btn.hidden = true; status = 'A round is in progress. You’ll join the next one.'; }
-    else {
-      btn.hidden = false; btn.disabled = !!(me && me.ready);
-      btn.textContent = me && me.ready ? 'Waiting for opponent…' : r.phase === 'match' ? 'Ready for a rematch' : 'Ready for next round';
-      status = 'The next round starts when both players are ready.';
-    }
+    if (r.phase === 'countdown' || r.phase === 'playing') status = 'A round is in progress. You’ll join the next one.';
+    else if (!enough) status = isHost() ? 'You need at least one other player. Share the game code or invite a friend below.' : 'Waiting for more players to join.';
+    else status = isHost() ? `${r.players.length} players are here. Start the game whenever you’re ready.` : `Waiting for ${hostName()} to start the game.`;
     $('#lobbyStatus').textContent = status;
     renderFriends();
   }
@@ -1477,7 +1507,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
         h('b', '', who, f.name || 'New friend');
         h('small', '', who, `${f.code} · ${on ? 'online' : 'offline'}`);
         const inv = h('button', 'tbtn', li, 'Invite');
-        inv.disabled = !on || (inLobby && net.room && net.room.players.length >= 2);
+        inv.disabled = !on;
         inv.addEventListener('click', () => inviteFriend(f));
         if (!inLobby) {
           const rm = h('button', 'tbtn', li, 'Remove');
@@ -1507,7 +1537,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     if (!G || G.kind !== 'online') setupSession({ kind: 'online', diff: m.diff, names: ['You', 'Opponent'], scores: [0, 0], phase: 'idle' });
     closeOverlay();
     G.diff = m.diff; G.seed = m.seed; G.round = m.round; G.phase = 'countdown'; G.sentPlaced = 0;
-    net.oppPlaced = 0;
+    net.progress = {}; G.lastOver = null;
     newPuzzle();
     const round = m.round;
     (async () => {
@@ -1520,26 +1550,26 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   }
   function onlineRoundOver(m) {
     if (!G || G.kind !== 'online') { renderLobby(); return; }
-    const p = players[0], me = myCode(), iWon = m.winner === me;
-    const oppName = net.opp ? net.opp.name : 'Opponent';
+    const p = players[0], iWon = m.winner === myCode();
     p.active = false; G.phase = 'over';
     if (!iWon) { reveal(p); sfx.bad(); }
+    if (net.room) for (const pl of net.room.players) pl.score = m.scores[pl.code] || 0;
     updateTop();
     stats.mp.rounds++; saveStats();
-    const score = [[m.scores[me] || 0, net.name || 'You'], [net.opp ? m.scores[net.opp.code] || 0 : 0, oppName]];
-    const ready = () => {
-      netSend({ type: 'ready' });
-      overlay({ title: 'Ready!', text: `Waiting for ${oppName} to be ready…`, buttons: [['Leave game', leaveOnline]] });
-    };
-    if (m.champion) {
-      overlay({ title: m.champion === me ? 'You win the match!' : `${oppName} wins the match`,
-        text: m.winner ? `Last round finished in ${fmt(m.time)}.` : 'The last round was void.', stats: score,
-        buttons: [['Rematch', ready, true], ['Leave game', leaveOnline]] });
-    } else {
-      overlay({ title: !m.winner ? 'Round void' : iWon ? 'You win the round!' : `${oppName} wins the round`,
-        text: !m.winner ? 'Both players gave up. Your board shows one solution.' : `Finished in ${fmt(m.time)}.${iWon ? '' : ' Your board now shows one solution.'}`, stats: score,
-        buttons: [['Next round', ready, true], ['Leave game', leaveOnline]] });
-    }
+    showOnlineOver(m);
+  }
+  function showOnlineOver(m) {
+    G.lastOver = m; G.overHost = isHost();
+    const iWon = m.winner === myCode();
+    const standings = (net.room ? net.room.players : []).map(pl => [m.scores[pl.code] || 0, pl.code === myCode() ? 'You' : pl.name])
+      .sort((a, b) => b[0] - a[0]).slice(0, 4);
+    const go = isHost() ? [[m.champion ? 'Start rematch' : 'Start next round', () => netSend({ type: 'start' }), true]] : [];
+    const waitTxt = isHost() ? '' : ` Waiting for ${hostName()} to start the ${m.champion ? 'rematch' : 'next round'}.`;
+    const title = m.champion ? (m.champion === myCode() ? 'You win the match!' : `${m.championName} wins the match`)
+      : !m.winner ? 'Round void' : iWon ? 'You win the round!' : `${m.winnerName} wins the round`;
+    const text = (!m.winner ? 'Nobody finished this round.' : `${iWon ? 'You' : m.winnerName} finished in ${fmt(m.time)}.`) +
+      (iWon ? '' : ' Your board now shows one solution.') + waitTxt;
+    overlay({ title, text, stats: standings, buttons: [...go, ['Leave game', leaveOnline]] });
   }
 
   function copyText(text, btn) {
@@ -1574,7 +1604,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   $('#copyCode').addEventListener('click', e => copyText(myCode() || '', e.currentTarget));
   $('#copyGame').addEventListener('click', e => copyText(net.room ? net.room.code : '', e.currentTarget));
   $('#lobbyLeave').addEventListener('click', leaveOnline);
-  $('#lobbyStart').addEventListener('click', () => { const r = net.room; if (r) netSend({ type: r.phase === 'lobby' ? 'start' : 'ready' }); });
+  $('#lobbyStart').addEventListener('click', () => netSend({ type: 'start' }));
 
   function tick() {
     if (G && G.phase === 'playing') {
