@@ -25,6 +25,16 @@ const rooms = new Map();    // game code -> room
 const randCode = n => Array.from(crypto.randomBytes(n), b => ALPHABET[b % ALPHABET.length]).join('');
 function newFriendCode() { let c; do c = `${randCode(4)}-${randCode(4)}`; while (users.has(c)); return c; }
 function newRoomCode() { let c; do c = randCode(5); while (rooms.has(c)); return c; }
+// A board is { pieceId: [rot, flip, row, col] } for each placed piece
+function cleanBoard(b) {
+  if (!b || typeof b !== 'object') return null;
+  const out = {};
+  for (const id of 'ABCDEFGHIJ') {
+    const v = b[id];
+    if (Array.isArray(v) && v.length === 4 && v.every(x => Number.isInteger(x) && x >= 0 && x < 6)) out[id] = v;
+  }
+  return out;
+}
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Player';
 
 function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
@@ -76,7 +86,7 @@ function leaveRoom(u) {
 function startRound(room) {
   room.round++;
   room.phase = 'countdown';
-  room.finished = {}; room.gaveUp = new Set();
+  room.finished = {}; room.gaveUp = new Set(); room.boards = {};
   room.seed = crypto.randomBytes(4).readUInt32LE(0);
   room.startAt = Date.now() + COUNTDOWN_MS;
   broadcast(room, { type: 'round', seed: room.seed, diff: room.diff, round: room.round, startIn: COUNTDOWN_MS });
@@ -116,7 +126,7 @@ const handlers = {
     if (u.room) leaveRoom(u);
     const room = {
       code: newRoomCode(), host: u.code, diff: DIFFS.has(m.diff) ? m.diff : 'medium', target: TARGETS.has(m.target) ? m.target : 3,
-      players: [u.code], scores: { [u.code]: 0 }, phase: 'lobby', round: 0, finished: {}, gaveUp: new Set(), timer: null,
+      players: [u.code], scores: { [u.code]: 0 }, phase: 'lobby', round: 0, finished: {}, gaveUp: new Set(), boards: {}, timer: null,
     };
     rooms.set(room.code, room);
     u.room = room.code;
@@ -149,7 +159,11 @@ const handlers = {
   progress(u, m) {
     const room = rooms.get(u.room);
     if (!room || room.phase !== 'playing') return;
-    broadcast(room, { type: 'progress', from: u.code, placed: Math.max(0, Math.min(9, m.placed | 0)) }, u.code);
+    const placed = Math.max(0, Math.min(9, m.placed | 0)), board = cleanBoard(m.board);
+    if (board) room.boards[u.code] = board;
+    // Only players who are out of the round may watch boards, so nobody can copy a live solution
+    for (const c of room.players) if (c !== u.code)
+      sendTo(c, room.gaveUp.has(c) && board ? { type: 'progress', from: u.code, placed, board } : { type: 'progress', from: u.code, placed });
   },
   solved(u) {
     const room = rooms.get(u.room);
@@ -161,6 +175,7 @@ const handlers = {
     const room = rooms.get(u.room);
     if (!room || room.phase !== 'playing') return;
     room.gaveUp.add(u.code);
+    send(u.ws, { type: 'boards', boards: room.boards });
     broadcast(room, { type: 'gaveUp', from: u.code, name: u.name }, u.code);
     pushRoom(room);
     checkAllOut(room);

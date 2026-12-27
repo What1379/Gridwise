@@ -308,6 +308,12 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 .lbar { width: 90px; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .lbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-2); transition: width .35s ease-out; }
 .lchip.me .lbar i { background: var(--accent); }
+.leader.watching .lchip:not(.me) { cursor: pointer; }
+.lchip.watched { border-color: var(--accent-2); box-shadow: 0 0 14px -4px var(--accent-2); }
+.spect { display: grid; justify-items: center; gap: 12px; }
+.sphead { display: flex; align-items: center; gap: 12px; }
+.sphead .label { text-align: center; min-width: 12ch; }
+.spect .dailyNote { margin: 0; }
 .lchip .sc { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 260; }
 @media (max-width: 560px) { .menuBtns { grid-template-columns: minmax(0, 1fr); } .topbar .clock { font-size: 22px; } }
@@ -497,6 +503,15 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     </div>
     <div class="leader" id="leader" hidden></div>
     <div class="arena" id="arena"></div>
+    <div class="spect" id="spect" hidden>
+      <div class="sphead">
+        <button class="tbtn" id="spPrev" aria-label="Previous player">‹</button>
+        <div class="label"><span>Spectating</span><b id="spName">–</b></div>
+        <button class="tbtn" id="spNext" aria-label="Next player">›</button>
+      </div>
+      <div class="boardBox"><div class="board" id="spBoard"></div></div>
+      <p class="dailyNote" id="spNote"></p>
+    </div>
   </section>
 </div>
 
@@ -866,8 +881,13 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     p.el.flip.disabled = !p.selected || !FLIPPABLE[p.selected];
     p.el.panel.classList.toggle('locked', !p.active);
     if (G.kind === 'online' && p.active) {
-      const n = ORDER.filter(id => p.pieces[id].at).length;
-      if (n !== G.sentPlaced) { G.sentPlaced = n; netSend({ type: 'progress', placed: n }, true); renderLeader(); }
+      const n = ORDER.filter(id => p.pieces[id].at).length, board = {};
+      for (const id of ORDER) { const pc = p.pieces[id]; if (pc.at) board[id] = [pc.rot, pc.flip ? 1 : 0, pc.at[0], pc.at[1]]; }
+      const sig = JSON.stringify(board);
+      if (sig !== G.sentBoard) {
+        G.sentBoard = sig; netSend({ type: 'progress', placed: n, board }, true);
+        if (n !== G.sentPlaced) { G.sentPlaced = n; renderLeader(); }
+      }
     }
   }
   const renderAll = () => players.forEach(render);
@@ -1059,6 +1079,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     if (G) G.cancelled = true;
     G = session;
     arena.innerHTML = ''; drags.clear();
+    arena.hidden = false; $('#spect').hidden = true;
     show('scr-game');
     players = G.kind === 'race' ? [makePlayer(0, G.names[0]), makePlayer(1, G.names[1])] : [makePlayer(0, G.kind === 'turns' ? G.names[0] : 'You')];
     focusPlayer = players[0];
@@ -1257,7 +1278,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       const p = players[0]; p.active = false; G.phase = 'waiting';
       render(p); updateTop();
       netSend({ type: 'giveup' });
-      toast('You gave up this round. The first player to finish wins it.');
+      toast('You gave up this round. Watch the others race to finish it.');
+      startSpect();
       return;
     }
     if (G.kind === 'single') {
@@ -1367,7 +1389,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
 
   // ================= Online play =================
   const FRIEND_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
-  const net = { ws: null, state: 'connecting', retry: 0, ever: false, fatal: false, ident: store.get('identity', null), name: store.get('name', ''),
+  const net = { ws: null, state: 'connecting', boards: {}, retry: 0, ever: false, fatal: false, ident: store.get('identity', null), name: store.get('name', ''),
     friends: store.get('friends', []), online: {}, room: null, progress: {}, pendingInvite: null };
   const saveFriends = () => store.set('friends', net.friends);
   const myCode = () => net.ident && net.ident.code;
@@ -1430,7 +1452,12 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       }
       case 'room': onRoom(m); break;
       case 'round': onlineRound(m); break;
-      case 'progress': net.progress[m.from] = m.placed; if (G && G.kind === 'online') renderLeader(); break;
+      case 'progress':
+        net.progress[m.from] = m.placed;
+        if (m.board) net.boards[m.from] = m.board;
+        if (G && G.kind === 'online') { renderLeader(); renderSpect(); }
+        break;
+      case 'boards': net.boards = m.boards || {}; renderSpect(); break;
       case 'gaveUp': toast(`${m.name} gave up this round. Finish your board to win it.`); break;
       case 'roundOver': onlineRoundOver(m); break;
       case 'left': toast(`${m.name} left the game.`); break;
@@ -1480,8 +1507,57 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
       h('i', '', h('span', 'lbar', t)).style.width = `${pl.placed / 9 * 100}%`;
       h('span', 'sc', c, `${pl.score} win${pl.score === 1 ? '' : 's'}`);
       c.title = !pl.connected ? 'Reconnecting…' : pl.out ? 'Sitting out this round' : `${pl.placed} of 9 pieces placed`;
+      if (G.watch && !pl.me) {
+        if (pl.code === G.watch) c.classList.add('watched');
+        c.addEventListener('click', () => { G.watch = pl.code; renderLeader(); renderSpect(); });
+      }
     });
+    box.classList.toggle('watching', !!G.watch);
   }
+
+  // ---------- spectating (after giving up) ----------
+  function startSpect() {
+    const opp = others(), live = opp.filter(pl => !pl.out && pl.connected);
+    const pick = live.sort((a, b) => (net.progress[b.code] || 0) - (net.progress[a.code] || 0))[0] || opp[0];
+    if (!pick) return;
+    G.watch = pick.code;
+    arena.hidden = true; $('#spect').hidden = false;
+    renderLeader(); renderSpect();
+  }
+  function stopSpect() {
+    if (G) G.watch = null;
+    arena.hidden = false; $('#spect').hidden = true;
+    renderLeader();
+  }
+  function stepSpect(dir) {
+    const opp = others(); if (!opp.length) return;
+    const i = opp.findIndex(pl => pl.code === G.watch);
+    G.watch = opp[(i + dir + opp.length) % opp.length].code;
+    renderLeader(); renderSpect();
+  }
+  function renderSpect() {
+    if (!G || !G.watch || $('#spect').hidden) return;
+    const opp = others();
+    if (!opp.some(pl => pl.code === G.watch)) { if (!opp.length) return stopSpect(); G.watch = opp[0].code; }
+    const pl = opp.find(x => x.code === G.watch), board = net.boards[pl.code] || {};
+    const wrap = $('#spect'), el = $('#spBoard');
+    wrap.style.setProperty('--cell', (players[0] ? players[0].cell : 56) + 'px');
+    $('#spName').textContent = pl.name;
+    $('#spPrev').disabled = $('#spNext').disabled = opp.length < 2;
+    const n = Object.keys(board).length;
+    $('#spNote').textContent = !pl.connected ? `${pl.name} is reconnecting…` : pl.out ? `${pl.name} is out of this round too.` : `${n} of 9 pieces placed`;
+    el.innerHTML = '';
+    for (let i = 0; i < 36; i++) { const c = h('div', 'cell', el); c.style.left = `calc(var(--cell) * ${i % 6})`; c.style.top = `calc(var(--cell) * ${(i / 6) | 0})`; }
+    G.blockers.forEach(b => { const k = h('div', 'blk', el); k.style.animation = 'none'; k.style.left = `calc(var(--cell) * ${b % 6})`; k.style.top = `calc(var(--cell) * ${(b / 6) | 0})`; });
+    for (const id of ORDER) {
+      const v = board[id]; if (!v) continue;
+      const pe = pieceEl(id, shape(id, v[0] % 4, !!v[1]), '--cell');
+      pe.style.left = `calc(var(--cell) * ${v[3]})`; pe.style.top = `calc(var(--cell) * ${v[2]})`; pe.style.animation = 'none';
+      el.appendChild(pe);
+    }
+  }
+  $('#spPrev').addEventListener('click', () => stepSpect(-1));
+  $('#spNext').addEventListener('click', () => stepSpect(1));
   function renderLobby() {
     const r = net.room; if (!r) return;
     $('#lobbyCode').textContent = r.code;
@@ -1552,8 +1628,9 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
   function onlineRound(m) {
     if (!G || G.kind !== 'online') setupSession({ kind: 'online', diff: m.diff, names: ['You', 'Opponent'], scores: [0, 0], phase: 'idle' });
     closeOverlay();
-    G.diff = m.diff; G.seed = m.seed; G.round = m.round; G.phase = 'countdown'; G.sentPlaced = 0;
-    net.progress = {}; G.lastOver = null;
+    G.diff = m.diff; G.seed = m.seed; G.round = m.round; G.phase = 'countdown'; G.sentPlaced = 0; G.sentBoard = '{}';
+    net.progress = {}; net.boards = {}; G.lastOver = null;
+    stopSpect();
     newPuzzle();
     const round = m.round;
     (async () => {
@@ -1568,6 +1645,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: upp
     if (!G || G.kind !== 'online') { renderLobby(); return; }
     const p = players[0], iWon = m.winner === myCode();
     p.active = false; G.phase = 'over';
+    stopSpect();
     if (!iWon) { reveal(p); sfx.bad(); }
     if (net.room) for (const pl of net.room.players) pl.score = m.scores[pl.code] || 0;
     updateTop();
